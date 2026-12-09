@@ -7,6 +7,9 @@ para jugar en remoto. La conversación con los PNJ usa un endpoint local
 compatible con la API de OpenAI (llama.cpp, LM Studio, …); sin él, el juego
 sigue siendo jugable con plantillas.
 
+<img width="1872" height="976" alt="image" src="https://github.com/user-attachments/assets/9d9fd42a-2cf8-4b70-85c7-33d0914b8458" />
+
+
 ## Requisitos
 
 - Rust estable (edición 2021).
