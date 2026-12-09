@@ -46,7 +46,7 @@ cierran la TUI.
 - `examinar <objeto>` — detalles de un objeto o criatura.
 - `coger <objeto>` / `soltar <objeto>` — gestionar el inventario.
 - `inventario` — lo que llevas encima.
-- `hora` — reloj y clima del mundo.
+- `tiempo` — reloj y clima del mundo (alias `hora`).
 - `hablar <persona> [mensaje]` — conversación con un PNJ (IA local si está configurada).
 - `atacar <criatura>` — combate.
 - `salir` — terminar la partida.
