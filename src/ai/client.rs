@@ -24,6 +24,9 @@ impl Client {
 
     /// Conversación de un solo turno: devuelve el texto generado.
     pub fn complete(&self, system: &str, user: &str) -> Result<String, String> {
+        let Some(api_key) = self.config.api_key.as_deref() else {
+            return Err("MUD_AI_KEY no configurada; se usan plantillas locales".into());
+        };
         let body = json!({
             "model": self.config.model,
             "messages": [
@@ -37,7 +40,7 @@ impl Client {
         let response: Value = self
             .agent
             .post(&self.config.url)
-            .set("Authorization", &format!("Bearer {}", self.config.api_key))
+            .set("Authorization", &format!("Bearer {api_key}"))
             .set("Content-Type", "application/json")
             .send_json(body)
             .map_err(|e| e.to_string())?

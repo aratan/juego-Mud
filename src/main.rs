@@ -45,8 +45,7 @@ fn start_network(game: &engine::Game) {
         return;
     }
 
-    let configured =
-        std::env::var("MUD_TCP_ADDR").unwrap_or_else(|_| "0.0.0.0:2323".to_string());
+    let configured = std::env::var("MUD_TCP_ADDR").unwrap_or_else(|_| "0.0.0.0:2323".to_string());
     let addr = match configured.parse::<SocketAddr>() {
         Ok(addr) => addr,
         Err(_) => {

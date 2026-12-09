@@ -21,8 +21,8 @@ pub struct Config {
     pub url: String,
     /// Nombre del modelo (algunos servidores lo ignoran).
     pub model: String,
-    /// Clave Bearer (los servidores locales suelen no requerirla).
-    pub api_key: String,
+    /// Clave Bearer; `None` si `MUD_AI_KEY` no está definida (se juega sin IA).
+    pub api_key: Option<String>,
 }
 
 impl Config {
@@ -33,7 +33,10 @@ impl Config {
             url: std::env::var("MUD_AI_URL")
                 .unwrap_or_else(|_| "http://127.0.0.1:8083/v1/chat/completions".into()),
             model: std::env::var("MUD_AI_MODEL").unwrap_or_else(|_| "Qwen4-chat".into()),
-            api_key: std::env::var("MUD_AI_KEY").unwrap_or_else(|_| "123456".into()),
+            api_key: std::env::var("MUD_AI_KEY")
+                .ok()
+                .map(|key| key.trim().to_string())
+                .filter(|key| !key.is_empty()),
         }
     }
 }

@@ -45,8 +45,10 @@ fn open_sink() -> Result<rodio::MixerDeviceSink, Box<dyn std::error::Error>> {
     };
     let wanted = wanted.trim().to_lowercase();
     let host = cpal::default_host();
-    let devices: Vec<(cpal::Device, String)> =
-        host.output_devices()?.map(|d| (d.clone(), d.to_string())).collect();
+    let devices: Vec<(cpal::Device, String)> = host
+        .output_devices()?
+        .map(|d| (d.clone(), d.to_string()))
+        .collect();
 
     let names = devices
         .iter()

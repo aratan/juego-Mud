@@ -242,10 +242,7 @@ fn render_input(f: &mut Frame, app: &App, game: &Game, area: Rect) {
     } else {
         "Intro: enviar · Esc: limpiar · ↑/↓ y PgUp/PgDn: historial · Ctrl+C: salir"
     };
-    let hint = Line::from(Span::styled(
-        hint_text,
-        Style::new().fg(Color::DarkGray),
-    ));
+    let hint = Line::from(Span::styled(hint_text, Style::new().fg(Color::DarkGray)));
 
     f.render_widget(
         Paragraph::new(vec![input_line, hint]).block(Block::bordered()),

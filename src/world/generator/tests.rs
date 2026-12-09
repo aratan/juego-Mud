@@ -87,10 +87,13 @@ fn la_plaza_inicial_siempre_tiene_un_pnj_amistoso() {
     for seed in 0..200u64 {
         let mut rng = Rng::seeded(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
         let world = generate(&mut rng);
-        let amigos = world.mobs_in(world.start()).iter().filter(|m| !m.hostile).count();
+        let amigos = world
+            .mobs_in(world.start())
+            .iter()
+            .filter(|m| !m.hostile)
+            .count();
         assert_eq!(
-            amigos,
-            1,
+            amigos, 1,
             "la semilla {} debe dejar un PNJ amistoso en la plaza",
             seed
         );

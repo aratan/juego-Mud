@@ -164,7 +164,7 @@ pub fn generate(rng: &mut Rng) -> World {
     let mut pnj_names: Vec<&str> = PNJ_NAMES.to_vec();
     rng.shuffle(&mut pnj_names);
     let pnj_count = rng.range(3, 5) as usize;
-    for k in 0..pnj_count {
+    for (k, pnj_name) in pnj_names.iter().take(pnj_count).enumerate() {
         // El primer PNJ siempre vive en la plaza inicial: el jugador
         // puede hablar con él (y probar la IA) desde el primer momento.
         let room_id = if k == 0 {
@@ -181,7 +181,7 @@ pub fn generate(rng: &mut Rng) -> World {
             capitalize(personality)
         );
         world.add_mob(
-            Mob::new(&format!("pnj_{}", k), pnj_names[k], &description, &room_id)
+            Mob::new(&format!("pnj_{}", k), pnj_name, &description, &room_id)
                 .personality(personality)
                 .greeting(&greeting),
         );
@@ -191,7 +191,7 @@ pub fn generate(rng: &mut Rng) -> World {
     let mut enemy_names: Vec<&str> = ENEMY_NAMES.to_vec();
     rng.shuffle(&mut enemy_names);
     let enemy_count = rng.range(2, 4) as usize;
-    for k in 0..enemy_count {
+    for (k, enemy_name) in enemy_names.iter().take(enemy_count).enumerate() {
         let room_idx = 1 + (rng.next_u64() % (cells.len() - 1) as u64) as usize;
         let room_id = cell_to_id[&cells[room_idx]].clone();
         let (drop_name, drop_desc, drop_value) =
@@ -200,7 +200,7 @@ pub fn generate(rng: &mut Rng) -> World {
         world.add_mob(
             Mob::new(
                 &format!("enemigo_{}", k),
-                enemy_names[k],
+                enemy_name,
                 &format!("{} y con hambre. Ataca sin previo aviso.", flavor),
                 &room_id,
             )

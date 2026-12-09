@@ -249,8 +249,10 @@ fn spawn_simulation(
                     &ambient,
                 );
             }
-            if ticks % 8 == 0 && rng.chance(45) {
-                let line = rng.pick(&AMBIENT).replace("{hora}", &format!("{:02}:00", hour));
+            if ticks.is_multiple_of(8) && rng.chance(45) {
+                let line = rng
+                    .pick(&AMBIENT)
+                    .replace("{hora}", &format!("{:02}:00", hour));
                 announce(&line, &ambient);
             }
         }

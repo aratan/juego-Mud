@@ -95,7 +95,9 @@ async fn handle(
     .await?;
 
     let name = loop {
-        writer.write_all(b"\r\nTu nombre, aventurero:\r\n> ").await?;
+        writer
+            .write_all(b"\r\nTu nombre, aventurero:\r\n> ")
+            .await?;
         writer.flush().await?;
         let Some(line) = read_line(&mut reader).await? else {
             return Ok(());
@@ -132,7 +134,8 @@ async fn handle(
     .await?;
 
     // Primera mirada a la sala de inicio.
-    let (p, r, _, lines, _) = execute(Arc::clone(&world), player, rng, "mirar".into(), Vec::new()).await?;
+    let (p, r, _, lines, _) =
+        execute(Arc::clone(&world), player, rng, "mirar".into(), Vec::new()).await?;
     player = p;
     rng = r;
     write_lines(&mut writer, &lines).await?;
@@ -187,7 +190,11 @@ async fn handle(
             break;
         }
         if won {
-            send(&mut writer, "¡Has recuperado el tesoro! El reino recordará tu nombre.").await?;
+            send(
+                &mut writer,
+                "¡Has recuperado el tesoro! El reino recordará tu nombre.",
+            )
+            .await?;
             break;
         }
     }
@@ -227,7 +234,7 @@ async fn execute(
         (player, rng, outcome, lines, won)
     })
     .await
-    .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))
+    .map_err(|e| io::Error::other(e.to_string()))
 }
 
 /// Lee una línea con `\n` o `\r\n`. `None` = cliente desconectado.
@@ -242,10 +249,7 @@ async fn read_line(
 }
 
 /// Envía una línea de texto con terminación CRLF.
-async fn send(
-    writer: &mut tokio::net::tcp::OwnedWriteHalf,
-    text: &str,
-) -> io::Result<()> {
+async fn send(writer: &mut tokio::net::tcp::OwnedWriteHalf, text: &str) -> io::Result<()> {
     for line in text.lines() {
         writer.write_all(line.as_bytes()).await?;
         writer.write_all(b"\r\n").await?;
