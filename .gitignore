@@ -1,0 +1,5 @@
+/target
+
+# Herramientas locales del agente (registro de skills y caché de Serena)
+/.atl
+/.serena

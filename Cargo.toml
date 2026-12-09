@@ -1,0 +1,16 @@
+[package]
+name = "mud-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Un MUD (juego de rol por texto) modular escrito en Rust"
+
+[dependencies]
+# Interfaz TUI
+ratatui = "0.29"
+crossterm = "0.28"
+# Cliente HTTP para el endpoint de IA local (sin TLS: solo HTTP)
+ureq = { version = "2", default-features = false, features = ["json"] }
+serde_json = "1"
+rodio = "0.23.0"
+# Servidor TCP asíncrono para jugadores remotos
+tokio = { version = "1.54.1", features = ["rt", "net", "io-util", "time", "sync", "macros"] }

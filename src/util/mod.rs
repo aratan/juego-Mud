@@ -1,0 +1,5 @@
+//! Utilidades varias.
+
+pub mod rng;
+
+pub use rng::Rng;
