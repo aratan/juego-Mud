@@ -1,4 +1,5 @@
 # mud-rs
+<img width="1897" height="980" alt="image" src="https://github.com/user-attachments/assets/3187c333-bdf2-4512-871e-582c810e502b" />
 
 MUD (juego de rol por texto) modular escrito en Rust, con interfaz de terminal
 (TUI), mundo generado por semilla, simulación propia y servidor TCP opcional
