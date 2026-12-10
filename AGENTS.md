@@ -28,5 +28,3 @@
 ## 4. Rust & Error Rules
 - Use explicit typed errors (`thiserror` or domain error enums in contracts). Avoid `.unwrap()` and `.expect()` in non-test production code.
 - Keep warnings at zero (fix unused imports/variables/dead code in touched files).
-
-  

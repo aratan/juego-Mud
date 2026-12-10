@@ -152,7 +152,7 @@ pub fn generate(rng: &mut Rng) -> World {
             ),
             &treasure_room,
         )
-        .with_stats(rng.range(14, 22), rng.range(3, 5), true)
+        .with_stats(rng.range(14, 22), rng.range(3, 5), rng.range(4, 6), true)
         .drops(Item::new(
             "colmillo del guardián",
             "Un trofeo arrancado. Cuesta creer que sobrevivió a esto.",
@@ -204,7 +204,7 @@ pub fn generate(rng: &mut Rng) -> World {
                 &format!("{} y con hambre. Ataca sin previo aviso.", flavor),
                 &room_id,
             )
-            .with_stats(rng.range(8, 16), rng.range(2, 4), true)
+            .with_stats(rng.range(8, 16), rng.range(2, 4), rng.range(2, 4), true)
             .drops(Item::new(drop_name, drop_desc, drop_value / 2 + 5)),
         );
     }

@@ -13,6 +13,7 @@
 
 mod ai;
 mod command;
+mod contracts;
 mod engine;
 mod net;
 mod player;

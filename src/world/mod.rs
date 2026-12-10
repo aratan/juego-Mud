@@ -98,6 +98,23 @@ impl World {
             .collect()
     }
 
+    /// Aplica daño a todos los mobs hostiles de una sala.
+    /// Devuelve los mobs que murieron (para soltar botín).
+    pub fn damage_hostiles_in(&mut self, room_id: &str, damage: i32) -> Vec<Mob> {
+        let mut dead = Vec::new();
+        for mob in self.mobs.iter_mut() {
+            if mob.room_id == room_id && mob.hostile {
+                mob.hp = (mob.hp - damage).max(0);
+                if mob.hp <= 0 {
+                    dead.push(mob.clone());
+                }
+            }
+        }
+        // Eliminar los muertos
+        self.mobs.retain(|m| m.hp > 0);
+        dead
+    }
+
     /// Devuelve todas las salas ordenadas por id (para dibujar el mapa
     /// de forma estable entre fotogramas).
     pub fn rooms(&self) -> Vec<(String, Room)> {

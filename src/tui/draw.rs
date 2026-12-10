@@ -142,6 +142,10 @@ fn render_status(f: &mut Frame, game: &Game, world: &World, area: Rect) {
         format!("Oro: {} · Bajas: {}", player.carried_value(), player.kills),
         dim,
     )));
+    lines.push(Line::from(Span::styled(
+        format!("Fuerza: {}", player.strength),
+        dim,
+    )));
     lines.push(Line::from(""));
 
     // Sala actual, salidas y mobs presentes.
@@ -160,12 +164,12 @@ fn render_status(f: &mut Frame, game: &Game, world: &World, area: Rect) {
         for mob in world.mobs_in(&room_id) {
             if mob.hostile {
                 lines.push(Line::from(Span::styled(
-                    format!("⚔ {}", mob.name),
+                    format!("⚔ {} ({} HP, {} STR)", mob.name, mob.hp, mob.strength),
                     Style::new().fg(Color::Red).bold(),
                 )));
             } else {
                 lines.push(Line::from(Span::styled(
-                    format!("◈ {}", mob.name),
+                    format!("◈ {} ({} HP)", mob.name, mob.hp),
                     Style::new().fg(Color::Blue),
                 )));
             }

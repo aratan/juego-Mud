@@ -12,6 +12,7 @@ pub struct Mob {
     pub hp: i32,
     pub max_hp: i32,
     pub attack: i32,
+    pub strength: i32,
     /// `true` = enemigo; `false` = PNJ amistoso.
     pub hostile: bool,
     /// Rasgo de personalidad para la IA (temperamento, manías…).
@@ -32,6 +33,7 @@ impl Mob {
             hp: 10,
             max_hp: 10,
             attack: 1,
+            strength: 3,
             hostile: false,
             personality: "misterioso y de pocas palabras".to_string(),
             greeting: "…asiente en silencio.".to_string(),
@@ -39,10 +41,11 @@ impl Mob {
         }
     }
 
-    pub fn with_stats(mut self, hp: i32, attack: i32, hostile: bool) -> Self {
+    pub fn with_stats(mut self, hp: i32, attack: i32, strength: i32, hostile: bool) -> Self {
         self.max_hp = hp;
         self.hp = hp;
         self.attack = attack;
+        self.strength = strength;
         self.hostile = hostile;
         self
     }

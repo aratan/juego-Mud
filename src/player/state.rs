@@ -9,6 +9,7 @@ pub struct Player {
     pub inventory: Vec<Item>,
     pub hp: i32,
     pub max_hp: i32,
+    pub strength: i32,
     pub kills: u32,
 }
 
@@ -20,6 +21,7 @@ impl Player {
             inventory: Vec::new(),
             hp: 30,
             max_hp: 30,
+            strength: 5,
             kills: 0,
         }
     }

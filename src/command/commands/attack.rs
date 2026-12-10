@@ -54,7 +54,7 @@ impl Command for Attack {
         } else {
             0
         };
-        let damage = ctx.rng.range(2, 5) + bonus;
+        let damage = ctx.rng.range(2, 5) + ctx.player.strength + bonus;
         victim.hp -= damage;
         ui::notice(&format!(
             "¡Impactas a {} con {} puntos de daño!",
