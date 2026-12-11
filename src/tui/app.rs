@@ -1,10 +1,15 @@
 //! Estado de la interfaz: línea de entrada, registro visible y mapa explorado.
 
 use std::collections::HashSet;
+use std::time::Instant;
 
 use crate::command;
 use crate::engine::Game;
 use crate::ui::{self, LogEntry};
+
+use crate::sprite::SpriteSet;
+
+use super::portal::Menu;
 
 /// Límite de entradas conservadas en la crónica.
 const MAX_LOG: usize = 2000;
@@ -18,6 +23,12 @@ pub struct App {
     pub scroll: usize,
     /// Salas que el jugador ya ha visitado (para el mapa).
     pub visited: HashSet<String>,
+    /// Sprites compartidos, cargados una sola vez por proceso.
+    pub sprites: &'static SpriteSet,
+    /// Hasta cuándo se muestra la ventana del ranking.
+    pub ranking_until: Option<Instant>,
+    /// Selector de simulaciones del portal, si está abierto.
+    pub portal: Option<Menu>,
 }
 
 impl App {
@@ -29,6 +40,9 @@ impl App {
             log: Vec::new(),
             scroll: 0,
             visited,
+            sprites: SpriteSet::shared(),
+            ranking_until: None,
+            portal: None,
         }
     }
 
@@ -60,5 +74,18 @@ impl App {
             self.scroll = 0;
             (verb, args)
         })
+    }
+
+    /// Abre la ventana del ranking durante unos segundos.
+    pub fn show_ranking_at(&mut self, now: Instant) {
+        self.ranking_until = Some(now + super::ranking::LINGER);
+    }
+
+    /// Abre el selector del portal con las simulaciones conocidas ahora.
+    pub fn open_portal(&mut self, game: &Game) {
+        self.portal = Some(Menu::new(
+            game.portal_choices(),
+            game.home_addr().to_string(),
+        ));
     }
 }

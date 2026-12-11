@@ -27,6 +27,8 @@ pub enum MsgKind {
     Dim,
     /// Cabecera de sala (══ nombre ══).
     Room,
+    /// Alguien que ya te atacó antes (rojo y negrita).
+    Threat,
 }
 
 /// Una entrada del registro de mensajes.
@@ -109,6 +111,11 @@ pub fn highlight(msg: &str) {
 /// Texto tenue (detalles, notas al pie).
 pub fn dim(msg: &str) {
     push(MsgKind::Dim, msg);
+}
+
+/// Alguien peligroso para ti: ya te atacó antes.
+pub fn threat(msg: &str) {
+    push(MsgKind::Threat, msg);
 }
 
 /// Cabecera de sala, en negrita y cian.

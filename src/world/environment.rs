@@ -3,10 +3,12 @@
 
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 use crate::util::Rng;
 
 /// Estados de clima posibles.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Weather {
     Despejado,
     Nublado,
@@ -109,7 +111,7 @@ impl fmt::Display for Weather {
 }
 
 /// Reloj del mundo en minutos desde la medianoche.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Clock {
     minutes: u32,
 }
@@ -117,9 +119,19 @@ pub struct Clock {
 impl Clock {
     /// Reloj inicial a la hora `hour` (0-23).
     pub fn new(hour: u32) -> Self {
+        Clock::from_minutes((hour % 24) * 60)
+    }
+
+    /// Reloj a partir de minutos desde la medianoche (al cargar partida).
+    pub fn from_minutes(minutes: u32) -> Self {
         Clock {
-            minutes: (hour % 24) * 60,
+            minutes: minutes % (24 * 60),
         }
+    }
+
+    /// Minutos transcurridos desde la medianoche.
+    pub fn minutes(&self) -> u32 {
+        self.minutes
     }
 
     pub fn advance(&mut self, minutes: u32) {

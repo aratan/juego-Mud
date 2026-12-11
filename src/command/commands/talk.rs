@@ -7,6 +7,7 @@
 use crate::ai;
 use crate::command::{Command, Context, Outcome};
 use crate::ui;
+use crate::util::normalize;
 
 pub struct Talk;
 
@@ -16,7 +17,7 @@ impl Command for Talk {
     }
 
     fn aliases(&self) -> &'static [&'static str] {
-        &["decir", "parlar", "talk", "saludar"]
+        &["parlar", "talk", "saludar"]
     }
 
     fn description(&self) -> &str {
@@ -41,9 +42,10 @@ impl Command for Talk {
         let mut matched: Option<(usize, String)> = None;
         for k in (1..=args.len()).rev() {
             let name_query = args[..k].join(" ");
+            let needle = normalize(&name_query);
             if let Some(idx) = mobs
                 .iter()
-                .position(|m| m.name.to_lowercase().contains(&name_query))
+                .position(|m| normalize(&m.name).contains(&needle))
             {
                 matched = Some((idx, args[k..].join(" ")));
                 break;
@@ -63,6 +65,8 @@ impl Command for Talk {
         let mob = &mobs[msg_start];
         if !mob.hostile {
             ui::highlight(&mob.name);
+            // Cuenta para las misiones que piden escuchar a alguien.
+            ctx.player.quests.note_talk(&mob.name);
             // Respuesta de la IA; si no hay servidor, plantilla local.
             let reply = match ctx.ai {
                 Some(client) => ai::npc_reply(client, mob, ctx.world, ctx.player, &query),

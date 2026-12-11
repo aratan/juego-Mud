@@ -4,9 +4,14 @@
 pub mod environment;
 pub mod generator;
 pub mod item;
+pub mod market;
 pub mod mob;
+pub mod quest;
 pub mod room;
+pub mod social;
 pub mod story;
+
+mod pursuit;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -16,8 +21,11 @@ use crate::util::Rng;
 
 pub use environment::{Clock, Weather};
 pub use item::Item;
+pub use market::Market;
 pub use mob::Mob;
+pub use quest::QuestLog;
 pub use room::{Direction, Room};
+pub use social::Social;
 pub use story::Story;
 
 /// Bloquea el mundo compartido. Recupera el contenido aunque otro hilo
@@ -28,6 +36,8 @@ pub fn lock(world: &Arc<Mutex<World>>) -> MutexGuard<'_, World> {
 
 /// Contenedor principal del mundo del juego.
 pub struct World {
+    /// Semilla con la que se generó el reino.
+    pub seed: u64,
     rooms: HashMap<String, Room>,
     mobs: Vec<Mob>,
     start: String,
@@ -37,22 +47,41 @@ pub struct World {
     pub weather: Weather,
     /// Historia generada para esta partida.
     pub story: Story,
+    /// Sala que hace de portal al reino compartido (vacía = sin portal).
+    portal: String,
+    /// Aventureros conectados, chat y tratos (multijugador TCP).
+    pub social: Social,
+    /// Ofertas pendientes del mercado entre aventureros.
+    pub market: Market,
 }
 
 impl World {
     pub fn new() -> Self {
         World {
+            seed: 0,
             rooms: HashMap::new(),
             mobs: Vec::new(),
             start: String::new(),
+            portal: String::new(),
             clock: Clock::new(8),
             weather: Weather::Despejado,
             story: Story::default(),
+            social: Social::default(),
+            market: Market::default(),
         }
     }
 
     pub fn add_room(&mut self, room: Room) {
         self.rooms.insert(room.id.clone(), room);
+    }
+
+    /// Sala del portal al reino compartido (cadena vacía si no hay).
+    pub fn portal(&self) -> &str {
+        &self.portal
+    }
+
+    pub fn set_portal(&mut self, id: &str) {
+        self.portal = id.to_string();
     }
 
     pub fn add_mob(&mut self, mob: Mob) {
@@ -62,6 +91,31 @@ impl World {
     /// Elimina un mob por id (p. ej. al morir).
     pub fn remove_mob(&mut self, id: &str) {
         self.mobs.retain(|m| m.id != id);
+    }
+
+    /// `true` si sigue vivo alguien con ese nombre (lo usan las misiones).
+    pub fn has_mob(&self, name: &str) -> bool {
+        self.mobs.iter().any(|m| m.name == name)
+    }
+
+    /// Copia de todas las criaturas (para guardar la partida).
+    pub fn mobs(&self) -> &[Mob] {
+        &self.mobs
+    }
+
+    /// Sustituye las criaturas (al cargar una partida).
+    pub fn set_mobs(&mut self, mobs: Vec<Mob>) {
+        self.mobs = mobs;
+    }
+
+    /// Restaura el reloj del mundo.
+    pub fn set_clock(&mut self, clock: Clock) {
+        self.clock = clock;
+    }
+
+    /// Restaura el clima del mundo.
+    pub fn set_weather(&mut self, weather: Weather) {
+        self.weather = weather;
     }
 
     /// Reemplaza los datos de un mob existente (p. ej. sus PS tras

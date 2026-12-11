@@ -2,6 +2,7 @@
 
 use crate::command::{Command, Context, Outcome};
 use crate::ui;
+use crate::util::normalize;
 
 pub struct Examine;
 
@@ -28,13 +29,14 @@ impl Command for Examine {
             return Outcome::Continue;
         }
         let query = args.join(" ");
+        let needle = normalize(&query);
 
         // 1. Ítems en el inventario.
         if let Some(item) = ctx
             .player
             .inventory
             .iter()
-            .find(|i| i.name.to_lowercase().contains(&query))
+            .find(|i| normalize(&i.name).contains(&needle))
         {
             ui::highlight(&item.name);
             ui::text(&item.description);
@@ -47,7 +49,7 @@ impl Command for Examine {
             if let Some(item) = room
                 .items
                 .iter()
-                .find(|i| i.name.to_lowercase().contains(&query))
+                .find(|i| normalize(&i.name).contains(&needle))
             {
                 ui::highlight(&item.name);
                 ui::text(&item.description);
@@ -57,7 +59,7 @@ impl Command for Examine {
 
         // 3. Criaturas presentes.
         for mob in ctx.world.mobs_in(&room_id) {
-            if mob.name.to_lowercase().contains(&query) {
+            if normalize(&mob.name).contains(&needle) {
                 ui::highlight(&mob.name);
                 ui::text(&mob.description);
                 if mob.hostile {

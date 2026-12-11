@@ -1,12 +1,16 @@
 //! Composición de la interfaz en paneles:
 //!
 //! ```text
-//! ┌ Crónica ────────────────┬── Estado ──┐
-//! │ (respuestas del juego)  │ vida, oro… │
-//! │                         ├── Mapa ────┤
+//! ┌ Reino ──────────────────┬── Estado ──┐
+//! │ clima, salas y encargos │ vida, oro… │
+//! ├ Crónica ────────────────┼── Escena ──┤
+//! │ (respuestas del juego)  ├── Mapa ────┤
 //! │                         │ [?]─[@]    │
 //! ├ entrada ────────────────┴────────────┤
 //! ```
+
+use std::collections::HashSet;
+use std::time::Instant;
 
 use ratatui::{
     layout::{Constraint, Layout, Rect},
@@ -17,13 +21,14 @@ use ratatui::{
 };
 
 use crate::engine::Game;
+use crate::sprite;
 use crate::ui::MsgKind;
-use crate::world::World;
 
 use super::app::App;
-use super::map::{self, MapWidget};
+use super::map;
+use super::{card, panels, ranking, scene, status};
 
-/// Anchura del panel derecho (estado + mapa).
+/// Anchura del panel derecho (estado + escena + mapa).
 const RIGHT_WIDTH: u16 = 42;
 
 /// Dibuja un fotograma completo de la interfaz.
@@ -36,21 +41,147 @@ pub fn draw(f: &mut Frame, app: &App, game: &Game) {
     let [main_area, input_area] =
         Layout::vertical([Constraint::Min(3), Constraint::Length(4)]).areas(f.area());
 
-    // Área principal: crónica a la izquierda, columna derecha.
-    let [log_area, right_area] =
+    // Área principal: tarjeta + crónica a la izquierda, columna derecha.
+    let [left_area, right_area] =
         Layout::horizontal([Constraint::Min(20), Constraint::Length(RIGHT_WIDTH)]).areas(main_area);
 
-    // El mapa crece con el reino, pero nunca se come el panel de estado.
-    let map_h = map::panel_height(&world)
+    // La tarjeta solo aparece si no deja la crónica sin sitio.
+    let (card_area, log_area) = if left_area.height >= card::HEIGHT + 6 {
+        let [card_area, log_area] =
+            Layout::vertical([Constraint::Length(card::HEIGHT), Constraint::Min(3)])
+                .areas(left_area);
+        (Some(card_area), log_area)
+    } else {
+        (None, left_area)
+    };
+
+    // Con el portal conectado manda la foto de la otra simulación: su
+    // mapa, sus salas y sus aventureros. Si no, el mundo local.
+    let remote = game.remote_snapshot();
+    let room_id = remote
+        .map(|s| s.you.room.clone())
+        .unwrap_or_else(|| game.player().room.clone());
+    let me_name = remote
+        .map(|s| s.you.name.clone())
+        .unwrap_or_else(|| game.player().name.clone());
+    let nodes: Vec<map::Node> = match remote {
+        Some(snapshot) => snapshot
+            .rooms
+            .iter()
+            .filter_map(|r| {
+                Some(map::Node {
+                    id: r.id.clone(),
+                    x: r.x?,
+                    y: r.y?,
+                    exits: r.exits.clone(),
+                })
+            })
+            .collect(),
+        None => world
+            .rooms()
+            .into_iter()
+            .filter_map(|(id, r)| {
+                let (x, y) = r.pos?;
+                Some(map::Node {
+                    id,
+                    x,
+                    y,
+                    exits: r.exits_list().iter().map(|d| d.to_string()).collect(),
+                })
+            })
+            .collect(),
+    };
+    let visited: HashSet<String> = match remote {
+        // Del reino remoto se conoce el mapa entero; se dibuja todo.
+        Some(_) => nodes.iter().map(|n| n.id.clone()).collect(),
+        None => app.visited.clone(),
+    };
+    let others: Vec<(String, String)> = remote
+        .map(|s| {
+            s.players
+                .iter()
+                .map(|p| (p.room.clone(), p.name.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    // Leyenda del mapa: nombre completo y sala de cada aventurero, para
+    // que la inicial del nodo no sea un jeroglífico.
+    let legend_entries: Vec<String> = others
+        .iter()
+        .map(|(room, name)| {
+            let place = match remote {
+                Some(snapshot) => snapshot
+                    .rooms
+                    .iter()
+                    .find(|r| &r.id == room)
+                    .map(|r| r.name.clone()),
+                None => world.room(room).map(|r| r.name.clone()),
+            }
+            .unwrap_or_else(|| room.clone());
+            format!("{name} ({place})")
+        })
+        .collect();
+    let legend = map::legend(&legend_entries, RIGHT_WIDTH.saturating_sub(2) as usize, 2);
+
+    // El mapa crece con el reino y su leyenda, pero nunca se come el panel
+    // de estado.
+    let map_h = (map::panel_height(&nodes) + legend.len() as u16)
         .min(right_area.height.saturating_sub(4))
         .max(5);
-    let [status_area, map_area] =
-        Layout::vertical([Constraint::Fill(1), Constraint::Length(map_h)]).areas(right_area);
 
+    // Escena de la sala: sprite + nombre. Solo aparece si sobra altura
+    // para el estado y el mapa; si no, se omite sin romper el diseño.
+    let scene = remote
+        .is_none()
+        .then(|| sprite::scene_for(app.sprites, &world, &room_id));
+    let scene_h = scene.as_ref().map(|s| s.sprite.rows() + 2).unwrap_or(0);
+    let show_scene = scene.is_some() && right_area.height >= map_h + scene_h + 7;
+
+    let constraints = if show_scene {
+        vec![
+            Constraint::Fill(1),
+            Constraint::Length(scene_h),
+            Constraint::Length(map_h),
+        ]
+    } else {
+        vec![Constraint::Fill(1), Constraint::Length(map_h)]
+    };
+    let areas = Layout::vertical(constraints).split(right_area);
+
+    if remote.is_none() {
+        if let Some(area) = card_area {
+            card::render(f, game, &world, area);
+        }
+    }
     render_log(f, app, log_area);
-    render_status(f, game, &world, status_area);
-    render_map(f, &world, app, &game.player().room, map_area);
-    render_input(f, app, game, input_area);
+    match remote {
+        Some(snapshot) => status::render_remote(f, snapshot, areas[0]),
+        None => status::render(f, game, &world, areas[0]),
+    }
+    if show_scene {
+        if let Some(scene) = &scene {
+            scene::render(f, scene, areas[1]);
+        }
+    }
+    panels::render_map(
+        f,
+        &nodes,
+        &visited,
+        &room_id,
+        &others,
+        &legend,
+        areas[areas.len() - 1],
+    );
+    panels::render_input(f, app, game, input_area);
+
+    // El ranking se pinta encima de todo y se va solo a los dos segundos.
+    if remote.is_none() && ranking::visible(app.ranking_until, Instant::now()) {
+        let full = f.area();
+        ranking::render(f, &world, &me_name, full);
+    }
+
+    // El selector del portal se dibuja encima de todo lo demás.
+    super::portal::render(f, app);
 }
 
 /// Estilo según el tipo de mensaje.
@@ -63,6 +194,7 @@ fn kind_style(kind: MsgKind) -> Style {
         MsgKind::Highlight => Style::new().bold(),
         MsgKind::Dim => Style::new().fg(Color::DarkGray),
         MsgKind::Room => Style::new().fg(Color::Cyan).bold(),
+        MsgKind::Threat => Style::new().fg(Color::Red).bold(),
     }
 }
 
@@ -93,7 +225,7 @@ fn render_log(f: &mut Frame, app: &App, area: Rect) {
 }
 
 /// Recorta `text` a `width` caracteres, añadiendo «…» si sobra texto.
-fn truncate(text: &str, width: usize) -> String {
+pub(super) fn truncate(text: &str, width: usize) -> String {
     if width == 0 {
         return String::new();
     }
@@ -103,153 +235,4 @@ fn truncate(text: &str, width: usize) -> String {
     let mut out: String = text.chars().take(width - 1).collect();
     out.push('…');
     out
-}
-
-/// Panel de estado: vida, oro, sala actual, mobs e inventario.
-fn render_status(f: &mut Frame, game: &Game, world: &World, area: Rect) {
-    let player = game.player();
-    let dim = Style::new().fg(Color::DarkGray);
-
-    let mut lines = vec![Line::from(Span::styled(
-        player.name.clone(),
-        Style::new().bold(),
-    ))];
-
-    // Barra de vida con color según el porcentaje.
-    let ratio = if player.max_hp > 0 {
-        player.hp as f64 / player.max_hp as f64
-    } else {
-        0.0
-    };
-    // Barra adaptada al ancho del panel para que no se parta en dos líneas.
-    let bar_width = area.width.saturating_sub(14).min(18) as usize;
-    let filled = (ratio * bar_width as f64).round() as usize;
-    let bar_color = if ratio > 0.5 {
-        Color::Green
-    } else if ratio > 0.25 {
-        Color::Yellow
-    } else {
-        Color::Red
-    };
-    lines.push(Line::from(vec![
-        Span::styled("Vida ", dim),
-        Span::styled("█".repeat(filled), Style::new().fg(bar_color).bold()),
-        Span::styled(format!("░{}", player.hp), Style::new().fg(Color::DarkGray)),
-        Span::styled(format!("/{}", player.max_hp), dim),
-    ]));
-
-    lines.push(Line::from(Span::styled(
-        format!("Oro: {} · Bajas: {}", player.carried_value(), player.kills),
-        dim,
-    )));
-    lines.push(Line::from(Span::styled(
-        format!("Fuerza: {}", player.strength),
-        dim,
-    )));
-    lines.push(Line::from(""));
-
-    // Sala actual, salidas y mobs presentes.
-    let room_id = player.room.clone();
-    if let Some(room) = world.room(&room_id) {
-        lines.push(Line::from(Span::styled(
-            room.name.clone(),
-            Style::new().fg(Color::Cyan).bold(),
-        )));
-        let exits: Vec<String> = room.exits_list().iter().map(|d| d.to_string()).collect();
-        lines.push(Line::from(Span::styled(
-            format!("Salidas: {}", exits.join(", ")),
-            dim,
-        )));
-
-        for mob in world.mobs_in(&room_id) {
-            if mob.hostile {
-                lines.push(Line::from(Span::styled(
-                    format!("⚔ {} ({} HP, {} STR)", mob.name, mob.hp, mob.strength),
-                    Style::new().fg(Color::Red).bold(),
-                )));
-            } else {
-                lines.push(Line::from(Span::styled(
-                    format!("◈ {} ({} HP)", mob.name, mob.hp),
-                    Style::new().fg(Color::Blue),
-                )));
-            }
-        }
-
-        if !room.items.is_empty() {
-            let items: Vec<String> = room.items.iter().map(|i| i.name.clone()).collect();
-            lines.push(Line::from(Span::styled(
-                format!("Suelo: {}", items.join(", ")),
-                dim,
-            )));
-        }
-    }
-
-    lines.push(Line::from(""));
-
-    // Inventario.
-    lines.push(Line::from(Span::styled("Inventario:", Style::new().bold())));
-    if player.inventory.is_empty() {
-        lines.push(Line::from(Span::styled("  (vacío)", dim)));
-    } else {
-        for item in &player.inventory {
-            lines.push(Line::from(Span::styled(
-                format!("  · {}", item.name),
-                Style::new().fg(Color::White),
-            )));
-        }
-    }
-
-    let paragraph = Paragraph::new(lines)
-        .block(Block::bordered().title(" Estado "))
-        .wrap(ratatui::widgets::Wrap { trim: true });
-    f.render_widget(paragraph, area);
-}
-
-/// Panel del mapa del mundo.
-fn render_map(f: &mut Frame, world: &World, app: &App, current: &str, area: Rect) {
-    let widget = MapWidget {
-        world,
-        current,
-        visited: &app.visited,
-    };
-    let block = Block::bordered().title(" Mapa ");
-    // El widget se limita al interior: si no, sus corredores tapan el borde.
-    let inner = block.inner(area);
-    f.render_widget(block, area);
-    f.render_widget(widget, inner);
-}
-
-/// Línea de entrada del jugador con su pista de teclas.
-fn render_input(f: &mut Frame, app: &App, game: &Game, area: Rect) {
-    let prompt = Span::styled(" » ", Style::new().fg(Color::Cyan).bold());
-
-    let input_line = if game.finished() {
-        Line::from(vec![
-            prompt,
-            Span::styled(
-                "Partida terminada — pulsa Intro o Ctrl+C para salir",
-                Style::new().fg(Color::DarkGray),
-            ),
-        ])
-    } else {
-        Line::from(vec![
-            prompt,
-            Span::raw(app.input.clone()),
-            // Cursor de bloque.
-            Span::styled(" ", Style::new().bg(Color::Gray)),
-        ])
-    };
-
-    // En terminales estrechas se acorta la pista para que no se corte.
-    let hint_text = if area.width < 74 {
-        "Intro: enviar · Esc: limpiar · Ctrl+C: salir"
-    } else {
-        "Intro: enviar · Esc: limpiar · ↑/↓ y PgUp/PgDn: historial · Ctrl+C: salir"
-    };
-    let hint = Line::from(Span::styled(hint_text, Style::new().fg(Color::DarkGray)));
-
-    f.render_widget(
-        Paragraph::new(vec![input_line, hint]).block(Block::bordered()),
-        area,
-    );
 }

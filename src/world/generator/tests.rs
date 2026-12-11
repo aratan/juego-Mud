@@ -65,6 +65,30 @@ fn todo_el_mapa_es_alcanzable_desde_la_plaza() {
 }
 
 #[test]
+fn el_portal_esta_en_la_esquina_de_abajo_a_la_derecha() {
+    let world = generate(&mut Rng::seeded(123));
+    let portal = world.portal();
+    assert!(!portal.is_empty(), "el mundo debe tener un portal");
+    let room = world.room(portal).expect("la sala del portal existe");
+    assert_eq!(room.name, "Portal del Reino");
+    assert_ne!(portal, world.story.treasure_room, "no pisa el tesoro");
+
+    let pos = room.pos.expect("el portal se dibuja en el mapa");
+    for (id, other) in world.rooms() {
+        if id == portal || id == world.story.treasure_room {
+            continue;
+        }
+        if let Some(p) = other.pos {
+            assert!(
+                (pos.1, pos.0) >= (p.1, p.0),
+                "{} queda más abajo o a la derecha que el portal",
+                other.name
+            );
+        }
+    }
+}
+
+#[test]
 fn hay_pnj_con_personalidad_y_hostiles() {
     let world = generate(&mut Rng::seeded(2024));
     let mobs: Vec<Mob> = world

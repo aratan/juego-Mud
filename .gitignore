@@ -1,5 +1,8 @@
 /target
 
+# Base de datos social del servidor TCP (MUD_DB_FILE)
+mud.db*
+
 # Herramientas locales del agente (registro de skills y caché de Serena)
 /.atl
 /.serena

@@ -64,6 +64,18 @@ pub fn look_around(ctx: &mut Context<'_>) {
         }
     }
 
+    // Otros aventureros conectados a la misma sala (multijugador TCP).
+    let others = ctx.world.social.in_room(&room_id, &ctx.player.name);
+    for other in &others {
+        ui::text(&format!(
+            "{} está aquí ({} · {}/{} PS).",
+            other.name,
+            other.level,
+            other.effective_hp(),
+            other.max_hp
+        ));
+    }
+
     if !ctx.world.room(&room_id).is_none_or(|r| r.items.is_empty()) {
         let items: Vec<String> = ctx
             .world

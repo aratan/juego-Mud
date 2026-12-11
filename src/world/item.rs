@@ -1,9 +1,11 @@
 //! Ítems recogibles del mundo.
 
+use serde::{Deserialize, Serialize};
+
 use crate::contracts::ItemBonus;
 
 /// Un objeto que el jugador puede recoger, soltar o examinar.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Item {
     pub name: String,
     pub description: String,

@@ -11,6 +11,8 @@ mod tests;
 
 use std::collections::HashMap;
 
+mod consumables;
+
 use super::{Direction, Item, Mob, Room, World};
 use crate::util::Rng;
 use crate::world::Weather;
@@ -23,6 +25,7 @@ use story::{capitalize, fill, generate_story};
 /// Genera un mundo completo (salas, ítems, mobs e historia).
 pub fn generate(rng: &mut Rng) -> World {
     let mut world = World::new();
+    world.seed = rng.seed();
     world.weather = Weather::random(rng);
 
     let mut story = generate_story(rng);
@@ -110,6 +113,9 @@ pub fn generate(rng: &mut Rng) -> World {
         room.items.push(Item::new(name, desc, value));
     }
 
+    // Consumibles con bonus real, repartidos por el reino.
+    consumables::add(&mut rooms, rng);
+
     for room in rooms {
         world.add_room(room);
     }
@@ -128,6 +134,28 @@ pub fn generate(rng: &mut Rng) -> World {
     let treasure_room = cell_to_id[&cells[far]].clone();
     story.treasure_room = treasure_room.clone();
     world.story.treasure_room = treasure_room.clone();
+
+    // ── Portal al reino compartido: la esquina de abajo a la derecha ──
+    // Se marca (y se renombra) una sala ya existente; se evita la del
+    // tesoro para no mezclar el objetivo de la aventura con el portal.
+    let portal_cell = cells
+        .iter()
+        .filter(|cell| cell_to_id.get(*cell) != Some(&treasure_room))
+        .max_by_key(|cell| (cell.1, cell.0))
+        .copied()
+        .or_else(|| cells.iter().max_by_key(|cell| (cell.1, cell.0)).copied());
+    if let Some(cell) = portal_cell {
+        if let Some(id) = cell_to_id.get(&cell) {
+            if let Some(room) = world.room_mut(id) {
+                room.name = "Portal del Reino".to_string();
+                room.description = format!(
+                    "{} Un arco de piedra antigua vibra aquí: quien lo cruza se asoma al reino compartido con otros aventureros.",
+                    room.description
+                );
+            }
+            world.set_portal(id);
+        }
+    }
 
     if let Some(room) = world.room_mut(&treasure_room) {
         room.items.push(Item::new(
@@ -205,6 +233,7 @@ pub fn generate(rng: &mut Rng) -> World {
                 &room_id,
             )
             .with_stats(rng.range(8, 16), rng.range(2, 4), rng.range(2, 4), true)
+            .pursuer()
             .drops(Item::new(drop_name, drop_desc, drop_value / 2 + 5)),
         );
     }

@@ -2,6 +2,7 @@
 
 use crate::command::{Command, Context, Outcome};
 use crate::ui;
+use crate::util::normalize;
 
 pub struct Attack;
 
@@ -15,7 +16,7 @@ impl Command for Attack {
     }
 
     fn description(&self) -> &str {
-        "Ataca a un enemigo de la sala"
+        "Ataca a una criatura o a otro aventurero de la sala"
     }
 
     fn usage(&self) -> &str {
@@ -28,12 +29,16 @@ impl Command for Attack {
             return Outcome::Continue;
         }
         let query = args.join(" ");
+        if let Some(outcome) = super::duel::try_attack(ctx, &query) {
+            return outcome;
+        }
+        let needle = normalize(&query);
         let room_id = ctx.player.room.clone();
         let mobs = ctx.world.mobs_in(&room_id);
 
         let victim = mobs
             .iter()
-            .find(|m| m.hostile && m.name.to_lowercase().contains(&query));
+            .find(|m| m.hostile && normalize(&m.name).contains(&needle));
 
         let mut victim = match victim {
             Some(m) => m.clone(),
@@ -44,17 +49,8 @@ impl Command for Attack {
         };
 
         // ── Golpe del jugador ──────────────────────────────────────────
-        let bonus = if ctx
-            .player
-            .inventory
-            .iter()
-            .any(|i| i.name.contains("espada"))
-        {
-            3
-        } else {
-            0
-        };
-        let damage = ctx.rng.range(2, 5) + ctx.player.strength + bonus;
+        // La fuerza ya incluye lo que hayan aportado los objetos usados.
+        let damage = ctx.rng.range(2, 5) + ctx.player.strength();
         victim.hp -= damage;
         ui::notice(&format!(
             "¡Impactas a {} con {} puntos de daño!",
@@ -64,6 +60,24 @@ impl Command for Attack {
         if !victim.is_alive() {
             ui::success(&format!("¡{} cae derrotado!", victim.name));
             ctx.player.kills += 1;
+            // La experiencia se paga con la vida del enemigo: los duros
+            // dan más, y el nivel sube con lo que se pelea, no con lo
+            // que se esquiva.
+            let xp = (victim.max_hp / 2 + 3).max(1) as u32;
+            let levels = ctx.player.gain_xp(xp);
+            // La bolsa paga el riesgo: las criaturas duras sueltan más oro.
+            let purse = (victim.max_hp / 3 + 2).max(1) as u32;
+            ctx.player.add_gold(purse);
+            ui::dim(&format!(
+                "+{xp} XP · +{purse} oro · {}",
+                ctx.player.progression.label()
+            ));
+            if levels > 0 {
+                ui::success(&format!(
+                    "✦ Subes de nivel: ahora eres nivel {} (+4 PS, +1 fuerza).",
+                    ctx.player.level()
+                ));
+            }
             ctx.world.remove_mob(&victim.id);
             if let Some(loot) = victim.drops.clone() {
                 ui::success(&format!("{} suelta {}.", victim.name, loot.name));
@@ -82,7 +96,7 @@ impl Command for Attack {
             "{} contraataca y te hiere por {} puntos. (Tus PS: {})",
             victim.name,
             counter,
-            ctx.player.hp.max(0)
+            ctx.player.hp()
         ));
 
         if ctx.player.is_dead() {

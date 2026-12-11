@@ -14,3 +14,13 @@ serde_json = "1"
 rodio = "0.23.0"
 # Servidor TCP asíncrono para jugadores remotos
 tokio = { version = "1.54.1", features = ["rt", "net", "io-util", "time", "sync", "macros"] }
+image = "0.25"
+serde = { version = "1.0.230", features = ["derive"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+# Sockets UDP con reutilización de puerto para el descubrimiento P2P
+socket2 = "0.6"
+# TLS del emparejador/relay (certificados PEM y raíces públicas)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls-pemfile = "2"
+webpki-roots = "0.26"

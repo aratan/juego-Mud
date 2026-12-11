@@ -1,9 +1,11 @@
 //! Criaturas del mundo (PNJ amistosos y enemigos).
 
+use serde::{Deserialize, Serialize};
+
 use super::Item;
 
 /// Un mob: PNJ con el que hablar o enemigo al que atacar.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Mob {
     pub id: String,
     pub name: String,
@@ -15,6 +17,8 @@ pub struct Mob {
     pub strength: i32,
     /// `true` = enemigo; `false` = PNJ amistoso.
     pub hostile: bool,
+    /// `true` = sigue al jugador entre salas en vez de quedarse quieto.
+    pub pursues: bool,
     /// Rasgo de personalidad para la IA (temperamento, manías…).
     pub personality: String,
     /// Frase que dice el PNJ cuando le hablas.
@@ -35,6 +39,7 @@ impl Mob {
             attack: 1,
             strength: 3,
             hostile: false,
+            pursues: false,
             personality: "misterioso y de pocas palabras".to_string(),
             greeting: "…asiente en silencio.".to_string(),
             drops: None,
@@ -52,6 +57,12 @@ impl Mob {
 
     pub fn greeting(mut self, text: &str) -> Self {
         self.greeting = text.to_string();
+        self
+    }
+
+    /// Marca al mob como perseguidor: irá tras el jugador sala a sala.
+    pub fn pursuer(mut self) -> Self {
+        self.pursues = true;
         self
     }
 

@@ -79,12 +79,14 @@ pub fn run(
     }
 
     if let Some(cmd) = find(commands, verb) {
-        return cmd.execute(ctx, args);
+        let outcome = cmd.execute(ctx, args);
+        return settle_quests(ctx, outcome);
     }
 
     if let Some(dir) = Direction::from_str(verb) {
         // Atajo: «n» equivale a «ir norte».
-        return commands::go::Go.execute(ctx, &[dir.to_string()]);
+        let outcome = commands::go::Go.execute(ctx, &[dir.to_string()]);
+        return settle_quests(ctx, outcome);
     }
 
     crate::ui::error(&format!(
@@ -92,6 +94,24 @@ pub fn run(
         verb
     ));
     Outcome::Continue
+}
+
+/// Revisa el diario tras cada acción y entrega las recompensas pendientes.
+/// Se hace aquí para que la TUI y los clientes TCP compartan las reglas.
+fn settle_quests(ctx: &mut Context<'_>, outcome: Outcome) -> Outcome {
+    let inventory = ctx.player.inventory.clone();
+    let completed = ctx
+        .player
+        .quests
+        .update(ctx.world, ctx.player.kills, &inventory);
+    for done in completed {
+        crate::ui::success(&format!("✦ Misión completada: {}", done.title));
+        if let Some(item) = done.reward {
+            crate::ui::success(&format!("Recompensa: {}.", item.name));
+            ctx.player.inventory.push(item);
+        }
+    }
+    outcome
 }
 
 /// Imprime la ayuda listando todos los comandos registrados.
@@ -113,5 +133,43 @@ pub fn print_help(commands: &[Box<dyn Command>]) {
             c.description(),
             width = width
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::{Room, World};
+
+    #[test]
+    fn las_misiones_entregan_la_recompensa_una_vez() {
+        let mut world = World::new();
+        world.story.treasure = "la Llave".to_string();
+        world.add_room(Room::new("sala_0", "Plaza", "El centro."));
+        world.set_start("sala_0");
+
+        let mut player = Player::new("Ana", "sala_0");
+        player.kills = 3;
+        let mut rng = Rng::new();
+        let commands = commands::all();
+        let ctx = &mut Context {
+            player: &mut player,
+            world: &mut world,
+            rng: &mut rng,
+            ai: None,
+        };
+
+        let (_, first) = crate::ui::capture(|| run(&commands, ctx, "tiempo", &[]));
+        assert!(first.iter().any(|e| e.text.contains("Misión completada")));
+        assert!(ctx
+            .player
+            .inventory
+            .iter()
+            .any(|i| i.name == "bálsamo de campaña"));
+
+        let inventory = ctx.player.inventory.len();
+        let (_, second) = crate::ui::capture(|| run(&commands, ctx, "tiempo", &[]));
+        assert!(!second.iter().any(|e| e.text.contains("Misión completada")));
+        assert_eq!(ctx.player.inventory.len(), inventory);
     }
 }
